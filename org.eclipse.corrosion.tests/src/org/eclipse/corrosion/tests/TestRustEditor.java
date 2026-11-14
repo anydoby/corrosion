@@ -10,25 +10,34 @@
 package org.eclipse.corrosion.tests;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.time.Duration;
 
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.corrosion.CorrosionPlugin;
 import org.eclipse.corrosion.CorrosionPreferenceInitializer;
 import org.eclipse.corrosion.edit.RustEditor;
 import org.eclipse.corrosion.edit.TriggerCharactersContentAssistProcessor;
+import org.eclipse.corrosion.snippet.SnippetContentAssistProcessor;
 import org.eclipse.jface.preference.IPreferenceStore;
+import org.eclipse.jface.text.IDocument;
 import org.eclipse.jface.text.ITextOperationTarget;
+import org.eclipse.jface.text.ITextViewer;
 import org.eclipse.jface.text.contentassist.ContentAssistant;
+import org.eclipse.jface.text.contentassist.ICompletionProposal;
+import org.eclipse.jface.text.contentassist.IContentAssistProcessor;
 import org.eclipse.jface.text.source.SourceViewer;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.PlatformUI;
+import org.eclipse.lsp4e.operations.completion.LSContentAssistProcessor;
 import org.eclipse.ui.ide.IDE;
+import org.eclipse.ui.texteditor.ITextEditor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -58,6 +67,45 @@ class TestRustEditor extends AbstractCorrosionTest {
 
 		store.setValue(CorrosionPreferenceInitializer.CONTENT_ASSIST_TRIGGERS_PREFERENCE, " ; ,"); //$NON-NLS-1$
 		assertArrayEquals(new char[] { ';', ',' }, processor.getCompletionProposalAutoActivationCharacters());
+	}
+
+	/**
+	 * Issue 79: "." in a comment must not show content assist. The popup does not
+	 * show when content assist starts by itself and all processors give no
+	 * proposals.
+	 */
+	@Test
+	void testNoProposalsAfterDotInComment() throws IOException, CoreException {
+		IEditorPart editor = IDE.openEditor(PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage(),
+				getProject(BASIC_PROJECT_NAME).getFile("src/main.rs")); //$NON-NLS-1$
+		IDocument document = ((ITextEditor) editor).getDocumentProvider().getDocument(editor.getEditorInput());
+		String text = """
+				fn main() {
+				    let s = String::new();
+				    // call s.
+				    /* block s. */
+				    s.
+				}
+				"""; //$NON-NLS-1$
+		document.set(text);
+		ITextViewer viewer = (ITextViewer) editor.getAdapter(ITextOperationTarget.class);
+		final var lsProcessor = new LSContentAssistProcessor(false, false);
+		int codeOffset = text.indexOf("    s.") + "    s.".length(); //$NON-NLS-1$ //$NON-NLS-2$
+		// The language server gives proposals in code when it is ready
+		waitUntil(editor.getSite().getShell().getDisplay(), Duration.ofMinutes(1),
+				() -> lsProcessor.computeCompletionProposals(viewer, codeOffset).length > 0);
+		assertTrue(lsProcessor.computeCompletionProposals(viewer, codeOffset).length > 0,
+				"The language server must give proposals in code"); //$NON-NLS-1$
+
+		for (String comment : new String[] { "// call s.", "/* block s." }) { //$NON-NLS-1$ //$NON-NLS-2$
+			int offset = text.indexOf(comment) + comment.length();
+			for (IContentAssistProcessor processor : new IContentAssistProcessor[] { lsProcessor,
+					new SnippetContentAssistProcessor(), new TriggerCharactersContentAssistProcessor() }) {
+				ICompletionProposal[] proposals = processor.computeCompletionProposals(viewer, offset);
+				assertEquals(0, proposals == null ? 0 : proposals.length,
+						processor.getClass().getSimpleName() + " after \"" + comment + "\""); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+		}
 	}
 
 	private ContentAssistant openRustEditorContentAssistant()
