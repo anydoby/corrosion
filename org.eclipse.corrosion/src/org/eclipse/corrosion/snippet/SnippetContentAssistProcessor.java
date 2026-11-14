@@ -107,7 +107,12 @@ public class SnippetContentAssistProcessor implements IContentAssistProcessor {
 
 		// Use range from selection (if available) to support "surround with" style
 		// completions
-		Range range = getRangeFromSelection(document, viewer).orElseGet(() -> {
+		Optional<Range> selectionRange = getRangeFromSelection(document, viewer);
+		if (prefix.isEmpty() && selectionRange.isEmpty()) {
+			// No word before the caret: do not offer all snippets, for example after ";"
+			return new ICompletionProposal[0];
+		}
+		Range range = selectionRange.orElseGet(() -> {
 			// no selection available: get range from prefix
 			try {
 				int line = document.getLineOfOffset(offset);

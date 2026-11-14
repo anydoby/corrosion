@@ -51,6 +51,13 @@ class TestSnippetContentAssistProcessor extends AbstractCorrosionTest {
 	}
 
 	@Test
+	void testNoCompletionsWithoutPrefix() throws IOException, CoreException {
+		// The caret is after ";" or after a space: no word before the caret
+		validateCompletionProposals("let y = x;;", null);
+		validateCompletionProposals("let y = x;  ", null);
+	}
+
+	@Test
 	void testSingleLineComment() throws IOException, CoreException {
 		validateCompletionProposals("// println", null);
 		// With prefix
@@ -88,8 +95,10 @@ class TestSnippetContentAssistProcessor extends AbstractCorrosionTest {
 		document.set(text);
 		// The snippets need the language server. On a slow machine it starts later.
 		waitUntil(editor.getSite().getShell().getDisplay(), Duration.ofMinutes(1),
-				() -> !LanguageServiceAccessor.getLSPDocumentInfosFor(document,
-						capabilities -> Boolean.TRUE.equals(capabilities.getReferencesProvider().get())).isEmpty());
+				() -> !LanguageServiceAccessor
+						.getLSPDocumentInfosFor(document,
+								capabilities -> Boolean.TRUE.equals(capabilities.getReferencesProvider().get()))
+						.isEmpty());
 
 		ICompletionProposal[] proposals = (new SnippetContentAssistProcessor()).computeCompletionProposals(
 				(ITextViewer) editor.getAdapter(ITextOperationTarget.class), text.length() - 1);
