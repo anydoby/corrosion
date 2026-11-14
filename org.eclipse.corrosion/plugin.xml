@@ -24,6 +24,26 @@
         contentTypeId="org.eclipse.corrosion.toml"
         editorId="org.eclipse.ui.genericeditor.GenericEditor">
    		</editorContentTypeBinding>
+      <editor
+            class="org.eclipse.corrosion.edit.RustEditor"
+            contributorClass="org.eclipse.ui.editors.text.TextEditorActionContributor"
+            default="true"
+            icon="icons/rust.png"
+            id="org.eclipse.corrosion.edit.RustEditor"
+            name="%rustEditor.name">
+         <contentTypeBinding
+               contentTypeId="org.eclipse.tm4e.language_pack.rust">
+         </contentTypeBinding>
+      </editor>
+   </extension>
+   <extension
+         point="org.eclipse.ui.contexts">
+      <context
+            description="%rustEditorContext.description"
+            id="org.eclipse.corrosion.rustEditorContext"
+            name="%rustEditorContext.name"
+            parentId="org.eclipse.ui.genericeditor.genericEditorContext">
+      </context>
    </extension>
    <extension
          point="org.eclipse.lsp4e.languageServer">
@@ -54,6 +74,10 @@
          point="org.eclipse.ui.genericeditor.contentAssistProcessors">
       <contentAssistProcessor
             class="org.eclipse.corrosion.snippet.SnippetContentAssistProcessor"
+            contentType="org.eclipse.tm4e.language_pack.rust">
+      </contentAssistProcessor>
+      <contentAssistProcessor
+            class="org.eclipse.corrosion.edit.TriggerCharactersContentAssistProcessor"
             contentType="org.eclipse.tm4e.language_pack.rust">
       </contentAssistProcessor>
    </extension>
@@ -323,6 +347,16 @@
                actionID="RulerDoubleClick"
                class="org.eclipse.debug.ui.actions.RulerToggleBreakpointActionDelegate"
                id="Editor.rulerDoubleClickAction"
+               label="%action.label">
+         </action>
+      </editorContribution>
+      <editorContribution
+         targetID="org.eclipse.corrosion.edit.RustEditor"
+         id="org.eclipse.corrosion.debug.RustEditorBreakpointRulerActions">
+         <action
+               actionID="RulerDoubleClick"
+               class="org.eclipse.debug.ui.actions.RulerToggleBreakpointActionDelegate"
+               id="RustEditor.rulerDoubleClickAction"
                label="%action.label">
          </action>
       </editorContribution>

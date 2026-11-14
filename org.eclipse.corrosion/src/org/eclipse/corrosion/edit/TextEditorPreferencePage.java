@@ -12,25 +12,34 @@
  *******************************************************************************/
 package org.eclipse.corrosion.edit;
 
+import org.eclipse.corrosion.CorrosionPlugin;
+import org.eclipse.corrosion.CorrosionPreferenceInitializer;
 import org.eclipse.corrosion.Messages;
+import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.preference.PreferencePage;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Link;
+import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPreferencePage;
 import org.eclipse.ui.preferences.IWorkbenchPreferenceContainer;
 
 public class TextEditorPreferencePage extends PreferencePage implements IWorkbenchPreferencePage {
 
+	private Button contentAssistOnTypeButton;
+	private Text contentAssistTriggersText;
+
 	@Override
 	public void init(IWorkbench workbench) {
-		noDefaultAndApplyButton();
+		setPreferenceStore(CorrosionPlugin.getDefault().getPreferenceStore());
 	}
 
 	@Override
@@ -38,6 +47,23 @@ public class TextEditorPreferencePage extends PreferencePage implements IWorkben
 		parent.setLayoutData(new GridData(SWT.NONE, SWT.TOP, true, false));
 		Composite container = new Composite(parent, SWT.NONE);
 		container.setLayout(new GridLayout(1, false));
+
+		IPreferenceStore store = getPreferenceStore();
+		contentAssistOnTypeButton = new Button(container, SWT.CHECK);
+		contentAssistOnTypeButton.setText(Messages.TextEditorPreferencePage_contentAssistOnType);
+		contentAssistOnTypeButton
+				.setSelection(store.getBoolean(CorrosionPreferenceInitializer.CONTENT_ASSIST_ON_TYPE_PREFERENCE));
+
+		Composite triggersContainer = new Composite(container, SWT.NONE);
+		triggersContainer.setLayout(new GridLayout(2, false));
+		triggersContainer.setLayoutData(new GridData(SWT.FILL, SWT.TOP, true, false));
+		Label triggersLabel = new Label(triggersContainer, SWT.NONE);
+		triggersLabel.setText(Messages.TextEditorPreferencePage_contentAssistTriggers);
+		contentAssistTriggersText = new Text(triggersContainer, SWT.BORDER);
+		contentAssistTriggersText.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+		contentAssistTriggersText.setToolTipText(Messages.TextEditorPreferencePage_contentAssistTriggersTooltip);
+		contentAssistTriggersText
+				.setText(store.getString(CorrosionPreferenceInitializer.CONTENT_ASSIST_TRIGGERS_PREFERENCE));
 
 		Link textEditorsLink = new Link(container, SWT.NONE);
 		textEditorsLink.setText(Messages.TextEditorPreferencePage_linkTextEditorsPref);
@@ -73,5 +99,25 @@ public class TextEditorPreferencePage extends PreferencePage implements IWorkben
 		});
 
 		return parent;
+	}
+
+	@Override
+	protected void performDefaults() {
+		IPreferenceStore store = getPreferenceStore();
+		contentAssistOnTypeButton.setSelection(
+				store.getDefaultBoolean(CorrosionPreferenceInitializer.CONTENT_ASSIST_ON_TYPE_PREFERENCE));
+		contentAssistTriggersText
+				.setText(store.getDefaultString(CorrosionPreferenceInitializer.CONTENT_ASSIST_TRIGGERS_PREFERENCE));
+		super.performDefaults();
+	}
+
+	@Override
+	public boolean performOk() {
+		IPreferenceStore store = getPreferenceStore();
+		store.setValue(CorrosionPreferenceInitializer.CONTENT_ASSIST_ON_TYPE_PREFERENCE,
+				contentAssistOnTypeButton.getSelection());
+		store.setValue(CorrosionPreferenceInitializer.CONTENT_ASSIST_TRIGGERS_PREFERENCE,
+				contentAssistTriggersText.getText().replaceAll("\\s", "")); //$NON-NLS-1$ //$NON-NLS-2$
+		return super.performOk();
 	}
 }

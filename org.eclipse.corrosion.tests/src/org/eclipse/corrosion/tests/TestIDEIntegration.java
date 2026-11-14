@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import java.io.IOException;
 
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.corrosion.edit.RustEditor;
 import org.eclipse.ui.IEditorPart;
 import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.PlatformUI;
@@ -36,6 +37,9 @@ class TestIDEIntegration extends AbstractCorrosionTest {
 		IEditorPart editor = null;
 		editor = IDE.openEditor(activePage, getProject(BASIC_PROJECT_NAME).getFile(fileName));
 		assertInstanceOf(ExtensionBasedTextEditor.class, editor);
+		if (fileName.endsWith(".rs")) { //$NON-NLS-1$
+			assertInstanceOf(RustEditor.class, editor);
+		}
 	}
 
 }

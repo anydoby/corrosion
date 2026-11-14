@@ -43,6 +43,20 @@ public class CorrosionPreferenceInitializer extends AbstractPreferenceInitialize
 	 */
 	public static final String DEFAULT_GDB_PREFERENCE = "corrosion.defaultGdb"; //$NON-NLS-1$
 
+	/**
+	 * Preferences key for content assist on typing in the Rust editor. It is the
+	 * key of the generic editor, so the Rust editor uses this value in place of the
+	 * generic editor value.
+	 */
+	@SuppressWarnings("restriction")
+	public static final String CONTENT_ASSIST_ON_TYPE_PREFERENCE = org.eclipse.ui.internal.genericeditor.preferences.GenericEditorPreferenceConstants.CONTENT_ASSISTANT_AUTO_ACTIVATION_ON_TYPE;
+
+	/**
+	 * Preferences key for more characters that start content assist in the Rust
+	 * editor
+	 */
+	public static final String CONTENT_ASSIST_TRIGGERS_PREFERENCE = "corrosion.contentAssistTriggers"; //$NON-NLS-1$
+
 	@Override
 	public void initializeDefaultPreferences() {
 		STORE.setDefault(RUSTUP_PATHS_PREFERENCE, getRustupPathBestGuess());
@@ -54,6 +68,8 @@ public class CorrosionPreferenceInitializer extends AbstractPreferenceInitialize
 
 		STORE.setDefault(WORKING_DIRECTORY_PREFERENCE, getWorkingDirectoryBestGuess());
 		STORE.setDefault(DEFAULT_GDB_PREFERENCE, DEFAULT_DEBUGGER);
+		STORE.setDefault(CONTENT_ASSIST_ON_TYPE_PREFERENCE, false);
+		STORE.setDefault(CONTENT_ASSIST_TRIGGERS_PREFERENCE, ""); //$NON-NLS-1$
 	}
 
 	private static String getRustupPathBestGuess() {
