@@ -18,6 +18,7 @@ import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
 import org.eclipse.corrosion.CorrosionPlugin;
+import org.eclipse.corrosion.edit.RustEditor;
 import org.eclipse.corrosion.sourcelookup.CargoSourceLookupDirector;
 import org.eclipse.debug.core.DebugPlugin;
 import org.eclipse.debug.core.ILaunch;
@@ -48,7 +49,6 @@ import org.eclipse.unittest.model.ITestRunSession;
  * Opens the editor in place where the currently selected message is pointed to.
  */
 public class OpenEditorAtLineAction extends Action {
-	private static final String GENERIC_EDITOR_ID = "org.eclipse.ui.genericeditor.GenericEditor"; //$NON-NLS-1$
 
 	private String fileName;
 	private int line;
@@ -144,7 +144,7 @@ public class OpenEditorAtLineAction extends Action {
 		}
 
 		if (editorID == null) {
-			editorID = GENERIC_EDITOR_ID;
+			editorID = RustEditor.ID;
 		}
 
 		if (input != null) {

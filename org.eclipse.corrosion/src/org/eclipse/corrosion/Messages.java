@@ -83,6 +83,7 @@ public class Messages extends NLS {
 	public static String TextEditorPreferencePage_contentAssistOnType;
 	public static String TextEditorPreferencePage_contentAssistTriggers;
 	public static String TextEditorPreferencePage_contentAssistTriggersTooltip;
+	public static String TextEditorPreferencePage_smartSemicolon;
 	public static String TextEditorPreferencePage_linkColorAndFontsPref;
 	public static String TextEditorPreferencePage_linkTextEditorsPref;
 	public static String TextEditorPreferencePage_linkTextMatePref;

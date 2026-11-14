@@ -36,6 +36,7 @@ public class TextEditorPreferencePage extends PreferencePage implements IWorkben
 
 	private Button contentAssistOnTypeButton;
 	private Text contentAssistTriggersText;
+	private Button smartSemicolonButton;
 
 	@Override
 	public void init(IWorkbench workbench) {
@@ -64,6 +65,10 @@ public class TextEditorPreferencePage extends PreferencePage implements IWorkben
 		contentAssistTriggersText.setToolTipText(Messages.TextEditorPreferencePage_contentAssistTriggersTooltip);
 		contentAssistTriggersText
 				.setText(store.getString(CorrosionPreferenceInitializer.CONTENT_ASSIST_TRIGGERS_PREFERENCE));
+
+		smartSemicolonButton = new Button(container, SWT.CHECK);
+		smartSemicolonButton.setText(Messages.TextEditorPreferencePage_smartSemicolon);
+		smartSemicolonButton.setSelection(store.getBoolean(CorrosionPreferenceInitializer.SMART_SEMICOLON_PREFERENCE));
 
 		Link textEditorsLink = new Link(container, SWT.NONE);
 		textEditorsLink.setText(Messages.TextEditorPreferencePage_linkTextEditorsPref);
@@ -108,6 +113,8 @@ public class TextEditorPreferencePage extends PreferencePage implements IWorkben
 				store.getDefaultBoolean(CorrosionPreferenceInitializer.CONTENT_ASSIST_ON_TYPE_PREFERENCE));
 		contentAssistTriggersText
 				.setText(store.getDefaultString(CorrosionPreferenceInitializer.CONTENT_ASSIST_TRIGGERS_PREFERENCE));
+		smartSemicolonButton
+				.setSelection(store.getDefaultBoolean(CorrosionPreferenceInitializer.SMART_SEMICOLON_PREFERENCE));
 		super.performDefaults();
 	}
 
@@ -118,6 +125,7 @@ public class TextEditorPreferencePage extends PreferencePage implements IWorkben
 				contentAssistOnTypeButton.getSelection());
 		store.setValue(CorrosionPreferenceInitializer.CONTENT_ASSIST_TRIGGERS_PREFERENCE,
 				contentAssistTriggersText.getText().replaceAll("\\s", "")); //$NON-NLS-1$ //$NON-NLS-2$
+		store.setValue(CorrosionPreferenceInitializer.SMART_SEMICOLON_PREFERENCE, smartSemicolonButton.getSelection());
 		return super.performOk();
 	}
 }

@@ -57,6 +57,11 @@ public class CorrosionPreferenceInitializer extends AbstractPreferenceInitialize
 	 */
 	public static final String CONTENT_ASSIST_TRIGGERS_PREFERENCE = "corrosion.contentAssistTriggers"; //$NON-NLS-1$
 
+	/**
+	 * Preferences key to put a typed semicolon at the end of the line
+	 */
+	public static final String SMART_SEMICOLON_PREFERENCE = "corrosion.smartSemicolon"; //$NON-NLS-1$
+
 	@Override
 	public void initializeDefaultPreferences() {
 		STORE.setDefault(RUSTUP_PATHS_PREFERENCE, getRustupPathBestGuess());
@@ -70,6 +75,7 @@ public class CorrosionPreferenceInitializer extends AbstractPreferenceInitialize
 		STORE.setDefault(DEFAULT_GDB_PREFERENCE, DEFAULT_DEBUGGER);
 		STORE.setDefault(CONTENT_ASSIST_ON_TYPE_PREFERENCE, false);
 		STORE.setDefault(CONTENT_ASSIST_TRIGGERS_PREFERENCE, ""); //$NON-NLS-1$
+		STORE.setDefault(SMART_SEMICOLON_PREFERENCE, true);
 	}
 
 	private static String getRustupPathBestGuess() {
