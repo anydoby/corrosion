@@ -11,6 +11,8 @@ package org.eclipse.corrosion.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.stream.Stream;
+
 import org.eclipse.corrosion.CorrosionPlugin;
 import org.eclipse.corrosion.CorrosionPreferenceInitializer;
 import org.eclipse.corrosion.edit.SmartSemicolonAutoEditStrategy;
@@ -20,7 +22,9 @@ import org.eclipse.jface.text.DocumentCommand;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * "|" in the input is the caret where the user types ";". "|" in the expected
@@ -68,6 +72,45 @@ class TestSmartSemicolon {
 	void testOpenBracketOnLineBefore() throws BadLocationException {
 		assertEquals("fn main() {\n    foo(\n        a;|\n    )\n}", //$NON-NLS-1$
 				typeSemicolon("fn main() {\n    foo(\n        a|\n    )\n}")); //$NON-NLS-1$
+	}
+
+	static Stream<Arguments> structLiterals() {
+		return Stream.of( //
+				// Moves to the end of the statement
+				Arguments.of("    let a = Ip {\n        kind: V4,\n        value: String::from(\"1\"|),\n    }\n", //$NON-NLS-1$
+						"    let a = Ip {\n        kind: V4,\n        value: String::from(\"1\"),\n    };|\n"), //$NON-NLS-1$
+				Arguments.of("    let a = Ip {\n        value: b,|\n    }", "    let a = Ip {\n        value: b,\n    };|"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    let a = Ip {\n        value: b|\n    };", "    let a = Ip {\n        value: b\n    };|"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    a = net::Ip { b|\n    } // c", "    a = net::Ip { b\n    };| // c"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    let a = Outer {\n        b: Inner {\n            c|\n        },\n    }", //$NON-NLS-1$
+						"    let a = Outer {\n        b: Inner {\n            c\n        },\n    };|"), //$NON-NLS-1$
+				Arguments.of("    foo(Ip {\n        b|\n    })", "    foo(Ip {\n        b\n    });|"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    let a = vec![Ip {\n        b|\n    }]", "    let a = vec![Ip {\n        b\n    }];|"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    return Self {\n        b|\n    }", "    return Self {\n        b\n    };|"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("static A: Ip = Ip {\n    b: 1|\n}", "static A: Ip = Ip {\n    b: 1\n};|"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    let a = Ip { b: c(1|) }", "    let a = Ip { b: c(1) };|"), //$NON-NLS-1$ //$NON-NLS-2$
+				// Stays at the caret
+				Arguments.of("fn f() -> Ip {\n    Ip {\n        b: 1|\n    }\n}", //$NON-NLS-1$
+						"fn f() -> Ip {\n    Ip {\n        b: 1;|\n    }\n}"), //$NON-NLS-1$
+				Arguments.of("struct Ip {\n    b: u32|\n}", "struct Ip {\n    b: u32;|\n}"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("impl A for Ip {\n    b|\n}", "impl A for Ip {\n    b;|\n}"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    if a == B {\n        c|\n    }", "    if a == B {\n        c;|\n    }"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("fn f<T>() where T: Clone {\n    a|\n}", "fn f<T>() where T: Clone {\n    a;|\n}"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    let Ip {\n        b|\n    } = c;", "    let Ip {\n        b;|\n    } = c;"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    if let Some(Ip {\n        b|\n    }) = c {", "    if let Some(Ip {\n        b;|\n    }) = c {"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    match a {\n        B => Ip {\n            c|\n        },\n    }", //$NON-NLS-1$
+						"    match a {\n        B => Ip {\n            c;|\n        },\n    }"), //$NON-NLS-1$
+				Arguments.of("    let a = Ip {\n        f: |x| {\n            x|\n        },\n    };", //$NON-NLS-1$
+						"    let a = Ip {\n        f: |x| {\n            x;|\n        },\n    };"), //$NON-NLS-1$
+				Arguments.of("    let a = Ip {\n        b|\n    }\n    .build()", "    let a = Ip {\n        b;|\n    }\n    .build()"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    let a = Ip {\n        b|\n", "    let a = Ip {\n        b;|\n"), //$NON-NLS-1$ //$NON-NLS-2$
+				Arguments.of("    let a = Ip {\n        b: \"x|\"\n    }", "    let a = Ip {\n        b: \"x;|\"\n    }")); //$NON-NLS-1$ //$NON-NLS-2$
+	}
+
+	@ParameterizedTest
+	@MethodSource("structLiterals")
+	void testStructLiteral(String input, String expected) throws BadLocationException {
+		assertEquals(expected, typeSemicolon(input));
 	}
 
 	@Test

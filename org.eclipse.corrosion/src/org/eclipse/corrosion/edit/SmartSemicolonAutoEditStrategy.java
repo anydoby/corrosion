@@ -10,7 +10,9 @@
 package org.eclipse.corrosion.edit;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 
 import org.eclipse.corrosion.CorrosionPlugin;
 import org.eclipse.corrosion.CorrosionPreferenceInitializer;
@@ -24,10 +26,15 @@ import org.eclipse.jface.text.IDocument;
  * the innermost open bracket at the caret is a "(" on the same line, and the
  * rest of the line closes it and opens no other bracket. It does not move in
  * strings, characters and comments.
+ * <p>
+ * In a struct literal, the semicolon moves to the end of the statement, also
+ * when the statement continues on the next lines. Example: in
+ * {@code let a = Foo { b: c(d|), }} the semicolon goes after the last "}".
  */
 public class SmartSemicolonAutoEditStrategy implements IAutoEditStrategy {
 
 	private static final int NONE = -1;
+	private static final int NOT_IN_STRUCT_LITERAL = -2;
 
 	@Override
 	public void customizeDocumentCommand(IDocument document, DocumentCommand command) {
@@ -82,6 +89,10 @@ public class SmartSemicolonAutoEditStrategy implements IAutoEditStrategy {
 			}
 			i++;
 		}
+		int structTarget = computeStructLiteralOffset(text, offset, new ArrayList<>(brackets));
+		if (structTarget != NOT_IN_STRUCT_LITERAL) {
+			return structTarget;
+		}
 		if (brackets.isEmpty() || brackets.peek()[0] != '(' || brackets.peek()[1] < lineStart) {
 			return NONE;
 		}
@@ -128,6 +139,158 @@ public class SmartSemicolonAutoEditStrategy implements IAutoEditStrategy {
 			return NONE;
 		}
 		return codeEnd;
+	}
+
+	/**
+	 * @param brackets the open brackets at the caret, the innermost first
+	 * @return the offset at the end of the statement where ";" goes, -1 if ";"
+	 *         must stay at the caret, or -2 if the caret is not in a struct literal
+	 */
+	private static int computeStructLiteralOffset(String text, int offset, List<int[]> brackets) {
+		// Find the outermost bracket of the expression: stop at a block
+		int outermost = NONE;
+		boolean inStructLiteral = false;
+		for (int k = 0; k < brackets.size() && isExpressionBracket(text, brackets, k); k++) {
+			outermost = k;
+			inStructLiteral |= brackets.get(k)[0] == '{';
+		}
+		if (!inStructLiteral) {
+			return NOT_IN_STRUCT_LITERAL;
+		}
+		// Find the bracket that closes the outermost bracket
+		int depth = outermost + 1;
+		int i = offset;
+		while (depth > 0) {
+			if (i >= text.length()) {
+				return NONE; // the user did not type the closing bracket yet
+			}
+			int end = skipNonCode(text, i);
+			if (end != i) {
+				i = end;
+				continue;
+			}
+			char c = text.charAt(i);
+			if (c == '(' || c == '[' || c == '{') {
+				depth++;
+			} else if (c == ')' || c == ']' || c == '}') {
+				depth--;
+			}
+			i++;
+		}
+		// The rest of the line must open no bracket that it does not close
+		int lineEnd = text.indexOf('\n', i);
+		if (lineEnd < 0) {
+			lineEnd = text.length();
+		}
+		int open = 0;
+		int codeEnd = i;
+		while (i < lineEnd) {
+			if (text.startsWith("//", i)) { //$NON-NLS-1$
+				break;
+			}
+			int end = skipNonCode(text, i);
+			if (end != i) {
+				if (end > lineEnd) {
+					return NONE; // a string or comment continues on the next line
+				}
+				if (text.charAt(i) != '/') {
+					codeEnd = end; // a string or character is code, a comment is not
+				}
+				i = end;
+				continue;
+			}
+			char c = text.charAt(i);
+			if (c == '(' || c == '[' || c == '{') {
+				open++;
+			} else if ((c == ')' || c == ']' || c == '}') && --open < 0) {
+				return NONE;
+			}
+			if (!Character.isWhitespace(c)) {
+				codeEnd = i + 1;
+			}
+			i++;
+		}
+		if (open > 0 || text.charAt(codeEnd - 1) == ',') {
+			return NONE;
+		}
+		// The statement must not continue on the next line, as in "}\n.build()"
+		int next = lineEnd;
+		while (next < text.length() && Character.isWhitespace(text.charAt(next))) {
+			next++;
+		}
+		if (next < text.length() && (text.charAt(next) == '.' || text.charAt(next) == '?')) {
+			return NONE;
+		}
+		return codeEnd;
+	}
+
+	/**
+	 * @return true if the bracket at index {@code k} of {@code brackets} is part of
+	 *         an expression: a "(", a "[" or the "{" of a struct literal
+	 */
+	private static boolean isExpressionBracket(String text, List<int[]> brackets, int k) {
+		int[] bracket = brackets.get(k);
+		if (bracket[0] != '{') {
+			return true;
+		}
+		// A struct literal starts with a path whose last name starts with a capital
+		// letter, such as "Foo {" or "a::Foo {"
+		int i = skipWhitespaceBack(text, bracket[1]);
+		int start = identifierStart(text, i);
+		if (start == i || !Character.isUpperCase(text.charAt(start))) {
+			return false;
+		}
+		i = skipWhitespaceBack(text, start);
+		while (i >= 2 && text.startsWith("::", i - 2)) { //$NON-NLS-1$
+			int end = skipWhitespaceBack(text, i - 2);
+			start = identifierStart(text, end);
+			if (start == end) {
+				return false;
+			}
+			i = skipWhitespaceBack(text, start);
+		}
+		// What comes before the path tells a struct literal from "struct Foo {",
+		// "impl Foo for Bar {", "if a == B {", "fn f() -> Foo {" and other blocks
+		if (i == 0) {
+			return false;
+		}
+		char before = text.charAt(i - 1);
+		switch (before) {
+		case '=':
+			return i < 2 || "=<>!+-*/%&|^".indexOf(text.charAt(i - 2)) < 0; //$NON-NLS-1$
+		case '(', '[':
+			return true;
+		case ',', ':':
+			// A field or an element: the bracket around it must be part of an
+			// expression too. This excludes "where T: Clone {".
+			return k + 1 < brackets.size() && isExpressionBracket(text, brackets, k + 1);
+		default:
+			return "return".equals(text.substring(identifierStart(text, i), i)); //$NON-NLS-1$
+		}
+	}
+
+	/**
+	 * @return the offset after the last character before {@code end} that is not
+	 *         white space
+	 */
+	private static int skipWhitespaceBack(String text, int end) {
+		int i = end;
+		while (i > 0 && Character.isWhitespace(text.charAt(i - 1))) {
+			i--;
+		}
+		return i;
+	}
+
+	/**
+	 * @return the start of the identifier that ends at {@code end}, or {@code end}
+	 *         if no identifier ends there
+	 */
+	private static int identifierStart(String text, int end) {
+		int i = end;
+		while (i > 0 && isIdentifierPart(text.charAt(i - 1))) {
+			i--;
+		}
+		return i;
 	}
 
 	/**
